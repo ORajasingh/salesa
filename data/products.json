@@ -1,0 +1,20 @@
+[
+  {
+    "name":"Dell Inspiron 15",
+    "price":58000,
+    "stock":10,
+    "category":"Laptop"
+  },
+  {
+    "name":"HP 15",
+    "price":54000,
+    "stock":5,
+    "category":"Laptop"
+  },
+  {
+    "name":"MacBook Air M4",
+    "price":109999,
+    "stock":3,
+    "category":"Laptop"
+  }
+]

@@ -1,0 +1,6 @@
+hermes-agent
+pymongo
+python-dotenv
+fastapi
+uvicorn
+ollama
