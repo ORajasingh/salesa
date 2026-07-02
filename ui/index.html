@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TechStore - AI Sales Agent</title>
+    <link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="logo">
+                <span class="logo-icon">&#9889;</span>
+                <span class="logo-text">TechStore</span>
+            </div>
+            <div class="search-bar">
+                <input type="text" id="search-input" placeholder="Search laptops..." onkeydown="if(event.key==='Enter')searchProducts()">
+                <button class="search-btn" onclick="searchProducts()">&#128269;</button>
+            </div>
+            <div class="topbar-actions">
+                <button class="topbar-btn" onclick="toggleChat()" title="AI Assistant">
+                    <span class="topbar-icon">&#129302;</span>
+                    <span class="topbar-label">AI Help</span>
+                </button>
+                <button class="topbar-btn" onclick="showCustomerPanel()" title="Customer">
+                    <span class="topbar-icon">&#128100;</span>
+                    <span class="topbar-label">Account</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-layout">
+        <aside class="filter-sidebar">
+            <h3>Brands</h3>
+            <div class="brand-list" id="brand-list"></div>
+            <h3>Quick Actions</h3>
+            <div class="quick-actions">
+                <button class="quick-btn" onclick="sendQuick('Show all products')">All Products</button>
+                <button class="quick-btn" onclick="sendQuick('Show me laptops under 50000')">Under &#8377;50,000</button>
+                <button class="quick-btn" onclick="sendQuick('Which laptops are in stock?')">In Stock</button>
+                <button class="quick-btn" onclick="sendQuick('Show me all Dell laptops')">Dell</button>
+                <button class="quick-btn" onclick="sendQuick('Show me all HP laptops')">HP</button>
+                <button class="quick-btn" onclick="sendQuick('Show me MacBooks')">MacBook</button>
+            </div>
+        </aside>
+
+        <main class="content-area">
+            <div class="content-header">
+                <h2 id="products-title">All Laptops</h2>
+                <span id="products-count" class="count-badge"></span>
+            </div>
+            <div class="product-grid" id="product-grid">
+                <div class="loading">Loading products...</div>
+            </div>
+        </main>
+    </div>
+
+    <button class="chat-fab" id="chat-fab" onclick="toggleChat()">
+        <span class="fab-icon">&#129302;</span>
+        <span class="fab-label">AI Assistant</span>
+    </button>
+
+    <div class="chat-overlay" id="chat-overlay" onclick="toggleChat()"></div>
+    <div class="chat-panel" id="chat-panel">
+        <div class="chat-panel-header">
+            <div class="chat-panel-title">
+                <span class="chat-status-dot"></span>
+                AI Sales Agent
+            </div>
+            <button class="chat-close" onclick="toggleChat()">&times;</button>
+        </div>
+        <div class="chat-panel-messages" id="chat-messages">
+            <div class="msg assistant">
+                <div class="msg-avatar">A</div>
+                <div class="msg-bubble">
+                    <p>Hi! I'm your AI sales assistant. I can help you find products, check prices, create orders, and more.</p>
+                    <p class="msg-hint">Try: <em>"Show me Dell laptops"</em> or <em>"What's the price of MacBook Air M4?"</em></p>
+                </div>
+            </div>
+        </div>
+        <div class="chat-panel-input">
+            <input type="text" id="chat-input" placeholder="Ask me anything..." autofocus>
+            <button class="chat-send-btn" onclick="sendMessage()">&#10148;</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modal-overlay" onclick="closeModal()"></div>
+    <div class="modal" id="customer-modal">
+        <div class="modal-header">
+            <h3>Customer Account</h3>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="tab-bar">
+                <button class="tab active" data-tab="lookup" onclick="switchTab('lookup')">Lookup</button>
+                <button class="tab" data-tab="create" onclick="switchTab('create')">New Customer</button>
+                <button class="tab" data-tab="orders" onclick="switchTab('orders')">Order History</button>
+            </div>
+            <div id="tab-lookup" class="tab-content active">
+                <input type="email" id="lookup-email" placeholder="Enter customer email">
+                <button class="btn primary" onclick="sendQuick(document.getElementById('lookup-email').value ? 'Look up customer '+document.getElementById('lookup-email').value : '')">Lookup</button>
+            </div>
+            <div id="tab-create" class="tab-content">
+                <input type="text" id="new-name" placeholder="Full Name">
+                <input type="email" id="new-email" placeholder="Email">
+                <input type="tel" id="new-phone" placeholder="Phone">
+                <input type="text" id="new-company" placeholder="Company (optional)">
+                <input type="text" id="new-address" placeholder="Address (optional)">
+                <button class="btn primary" onclick="createCustomerFromModal()">Create Customer</button>
+            </div>
+            <div id="tab-orders" class="tab-content">
+                <input type="email" id="orders-email" placeholder="Customer email for orders">
+                <button class="btn primary" onclick="sendQuick(document.getElementById('orders-email').value ? 'Show all orders for '+document.getElementById('orders-email').value : '')">View Orders</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/ui/script.js"></script>
+</body>
+</html>
