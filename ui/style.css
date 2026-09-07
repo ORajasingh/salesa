@@ -572,6 +572,41 @@ body {
     color: #565959;
 }
 
+.approve-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.btn-approve, .btn-deny {
+    padding: 8px 20px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+}
+
+.btn-approve {
+    background: #059669;
+    color: #fff;
+}
+
+.btn-approve:hover {
+    background: #047857;
+}
+
+.btn-deny {
+    background: #ef4444;
+    color: #fff;
+}
+
+.btn-deny:hover {
+    background: #dc2626;
+}
+
 .typing-indicator {
     display: flex;
     gap: 4px;

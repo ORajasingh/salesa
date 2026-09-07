@@ -130,15 +130,46 @@ async function quickOrder(name) {
     const email = prompt("Enter your email to place the order:");
     if (!email) return;
     addMessage("user", `<p>I want to order <strong>${name}</strong></p>`);
-    const data = await apiPost("/api/create-order", {
-        customer_email: email, product_name: name, quantity: 1
+    const prod = allProducts.find(x => x.name === name);
+    const price = prod ? prod.price : 0;
+    const approveId = "approve-" + Date.now();
+    const action = JSON.stringify({ tool: "create_order", arguments: { customer_email: email, product_name: name, quantity: 1 } });
+    const html = `<div id="${approveId}">
+        <p><strong>Order Summary:</strong></p>
+        <p>Product: ${name}</p>
+        <p>Price: &#8377;${price.toLocaleString("en-IN")}</p>
+        <p>Quantity: 1</p>
+        <p>Total: &#8377;${price.toLocaleString("en-IN")}</p>
+        <p>Email: ${email}</p>
+        <div class="approve-actions">
+            <button class="btn-approve" onclick="approveOrder('${approveId}', '${encodeURIComponent(action)}')">&#9989; Place Order</button>
+            <button class="btn-deny" onclick="denyAction('${approveId}')">&#10060; Cancel</button>
+        </div>
+    </div>`;
+    addMessage("assistant", html);
+}
+
+async function approveOrder(approveId, actionJson) {
+    document.getElementById(approveId).querySelector(".approve-actions").innerHTML = "<p style='color:#059669'>&#8987; Processing...</p>";
+    const action = JSON.parse(decodeURIComponent(actionJson));
+    const res = await fetch("/api/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
     });
-    if (data && data.success) {
-        addMessage("assistant", `<p>&#9989; Order placed! ID: <strong>${data.order.order_id}</strong></p>`);
-        chatHistory.push({ role: "user", content: `I want to order ${name}` });
-        chatHistory.push({ role: "assistant", content: `Order placed! ID: ${data.order.order_id}` });
+    const data = await res.json();
+    const container = document.getElementById(approveId);
+    if (data.success && data.result) {
+        const r = data.result;
+        const oid = r.order?.order_id || "";
+        const total = r.order?.total || 0;
+        container.querySelector(".approve-actions").innerHTML =
+            `<p style="color:#059669">&#9989; Order <strong>${oid}</strong> placed! Total: &#8377;${total.toLocaleString("en-IN")}</p>`;
+        chatHistory.push({ role: "user", content: `I want to order ${container.querySelector("p strong")?.textContent || ""}` });
+        chatHistory.push({ role: "assistant", content: `Order placed! ID: ${oid}` });
     } else {
-        addMessage("assistant", `<p style="color:#dc2626">&#10060; ${data && data.message || "Order failed"}</p>`);
+        container.querySelector(".approve-actions").innerHTML =
+            `<p style="color:#dc2626">&#10060; ${data.message || "Order failed"}</p>`;
     }
 }
 
@@ -229,6 +260,26 @@ async function sendToLLM(text) {
         });
         const data = await res.json();
         document.getElementById(typingId).remove();
+
+        if (data.requires_approval) {
+            let content = (data.content || "").replace(/\n/g, "<br>");
+            const approveId = "approve-" + Date.now();
+            const actions = data.pending_actions || [];
+            let actionSummary = "";
+            actions.forEach(a => {
+                if (a.tool === "create_customer") {
+                    actionSummary += `<p>&#128100; <strong>New Customer:</strong> ${a.arguments.name || ""} (${a.arguments.email || ""})</p>`;
+                } else if (a.tool === "create_order") {
+                    actionSummary += `<p>&#128230; <strong>New Order:</strong> ${a.arguments.product_name || ""} x${a.arguments.quantity || 1}</p>`;
+                } else if (a.tool === "cancel_order") {
+                    actionSummary += `<p>&#10060; <strong>Cancel Order:</strong> ${a.arguments.order_id || ""}</p>`;
+                }
+            });
+            const html = `<div id="${approveId}">${content}${actionSummary}<div class="approve-actions"><button class="btn-approve" onclick="approveAction('${approveId}', '${encodeURIComponent(JSON.stringify(actions[0]))}')">&#9989; Approve</button><button class="btn-deny" onclick="denyAction('${approveId}')">&#10060; Deny</button></div></div>`;
+            addMessage("assistant", html);
+            return;
+        }
+
         let content = data.content || "";
         content = content.replace(/\n/g, "<br>");
         addMessage("assistant", `<p>${content}</p>`);
@@ -238,6 +289,39 @@ async function sendToLLM(text) {
         document.getElementById(typingId).remove();
         addMessage("assistant", `<p style="color:#dc2626">Error: could not reach the server.</p>`);
     }
+}
+
+async function approveAction(approveId, actionJson) {
+    document.getElementById(approveId).querySelector(".approve-actions").innerHTML = "<p style='color:#059669'>&#8987; Processing...</p>";
+    const action = JSON.parse(decodeURIComponent(actionJson));
+    const res = await fetch("/api/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+    });
+    const data = await res.json();
+    const container = document.getElementById(approveId);
+    let msg = "";
+    if (data.success) {
+        const r = data.result || {};
+        if (action.tool === "create_customer") {
+            msg = `<p style="color:#059669">&#9989; Customer <strong>${r.customer?.name || ""}</strong> created successfully!</p>`;
+        } else if (action.tool === "create_order") {
+            msg = `<p style="color:#059669">&#9989; Order <strong>${r.order?.order_id || ""}</strong> placed! Total: &#8377;${(r.order?.total || 0).toLocaleString("en-IN")}</p>`;
+        } else if (action.tool === "cancel_order") {
+            msg = `<p style="color:#059669">&#9989; Order cancelled successfully.</p>`;
+        }
+    } else {
+        msg = `<p style="color:#dc2626">&#10060; ${data.message || "Action failed"}</p>`;
+    }
+    container.querySelector(".approve-actions").innerHTML = msg;
+}
+
+function denyAction(approveId) {
+    const container = document.getElementById(approveId);
+    container.querySelector(".approve-actions").innerHTML = "<p style='color:#6b7280'>&#10060; Action cancelled.</p>";
+    chatHistory.push({ role: "user", content: "No, do not proceed." });
+    chatHistory.push({ role: "assistant", content: "Action cancelled." });
 }
 
 async function sendMessage() {
@@ -354,10 +438,33 @@ async function createCustomerFromModal() {
     if (!payload.name || !payload.email || !payload.phone) return;
     closeModal();
     openChat();
-    const data = await apiPost("/api/create-customer", payload);
-    if (data && data.success) {
-        addMessage("assistant", `<p>&#9989; Customer <strong>${payload.name}</strong> created!</p>`);
+    const approveId = "approve-" + Date.now();
+    const action = JSON.stringify({ tool: "create_customer", arguments: payload });
+    addMessage("assistant", `<div id="${approveId}">
+        <p><strong>New Customer Details:</strong></p>
+        <p>Name: ${payload.name}<br>Email: ${payload.email}<br>Phone: ${payload.phone}${payload.company ? "<br>Company: "+payload.company : ""}${payload.address ? "<br>Address: "+payload.address : ""}</p>
+        <div class="approve-actions">
+            <button class="btn-approve" onclick="approveCustomer('${approveId}', '${encodeURIComponent(action)}')">&#9989; Create Customer</button>
+            <button class="btn-deny" onclick="denyAction('${approveId}')">&#10060; Cancel</button>
+        </div>
+    </div>`);
+}
+
+async function approveCustomer(approveId, actionJson) {
+    document.getElementById(approveId).querySelector(".approve-actions").innerHTML = "<p style='color:#059669'>&#8987; Processing...</p>";
+    const action = JSON.parse(decodeURIComponent(actionJson));
+    const res = await fetch("/api/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+    });
+    const data = await res.json();
+    const container = document.getElementById(approveId);
+    if (data.success) {
+        container.querySelector(".approve-actions").innerHTML =
+            `<p style="color:#059669">&#9989; Customer <strong>${action.arguments.name}</strong> created!</p>`;
     } else {
-        addMessage("assistant", `<p style="color:#dc2626">${data && data.message || "Failed"}</p>`);
+        container.querySelector(".approve-actions").innerHTML =
+            `<p style="color:#dc2626">&#10060; ${data.message || "Failed"}</p>`;
     }
 }

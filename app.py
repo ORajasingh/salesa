@@ -193,6 +193,8 @@ async def list_products():
     return items
 
 
+CONFIRM_TOOLS = {"create_customer", "create_order", "cancel_order"}
+
 @app.post("/api/search")
 async def api_search(data: dict):
     return search_products(data.get("query", ""))
@@ -223,13 +225,6 @@ async def api_cancel_order(data: dict):
 
 @app.post("/api/chat")
 async def chat(data: dict):
-    msg_lower = data["message"].lower().strip()
-
-    quick_actions = {
-        "search_products": ["search", "find", "show me", "show all", "list", "products", "laptops"],
-        "check_inventory": ["inventory", "stock", "check ", "available"],
-    }
-
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     for msg in data.get("history", []):
         messages.append(msg)
@@ -247,6 +242,19 @@ async def chat(data: dict):
         msg = choice.message
 
         if msg.tool_calls:
+            critical = [tc for tc in msg.tool_calls if tc.function.name in CONFIRM_TOOLS]
+            if critical:
+                pending = []
+                for tc in critical:
+                    args = json.loads(tc.function.arguments)
+                    pending.append({"tool": tc.function.name, "arguments": args})
+                return {
+                    "role": "assistant",
+                    "content": msg.content or "",
+                    "requires_approval": True,
+                    "pending_actions": pending
+                }
+
             messages.append({
                 "role": "assistant",
                 "content": msg.content or "",
@@ -278,6 +286,19 @@ async def chat(data: dict):
             return {"role": "assistant", "content": msg.content or ""}
 
     return {"role": "assistant", "content": "I'm sorry, I couldn't complete that request."}
+
+@app.post("/api/execute")
+async def execute_action(data: dict):
+    action = data.get("action", {})
+    tool = action.get("tool", "")
+    args = action.get("arguments", {})
+    if tool not in TOOL_MAP:
+        return {"success": False, "message": "Unknown tool"}
+    try:
+        result = TOOL_MAP[tool](args)
+        return {"success": True, "tool": tool, "result": result}
+    except Exception as e:
+        return {"success": False, "message": str(e)}
 
 
 if __name__ == "__main__":
